@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTM4Health TMS - Main Display</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;font-family:Arial,"Segoe UI",sans-serif;background:#eef6fb;color:#12314d;}
+.page{height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+.header{width:100%;height:80px;background:#0b4f7c;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 3vw;box-shadow:0 3px 12px rgba(0,0,0,.15);flex-shrink:0;}
+.header-left{display:flex;align-items:center;gap:15px;}
+.brand-title{font-size:24px;font-weight:700;letter-spacing:1px;color:#fff;}
+.badge{background:#1683c4;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;}
+.clock-display{font-size:18px;font-weight:600;letter-spacing:1px;color:#d5e9f5;}
+.display-content{flex:1;min-height:0;display:grid;grid-template-columns:1.6fr 0.8fr;gap:24px;padding:20px 3vw;align-items:stretch;}
+.current-section{background:white;border-radius:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px;border:4px solid #0b4f7c;box-shadow:0 6px 24px rgba(12,68,105,.08);text-align:center;}
+.display-label{color:#607080;font-size:20px;letter-spacing:4px;font-weight:700;}
+.display-token{font-size:clamp(100px, 16vw, 200px);font-weight:800;color:#0b4f7c;line-height:1;margin:15px 0;}
+.proceed{color:#31556e;font-size:26px;font-weight:500;}
+.proceed-target{font-size:36px;font-weight:800;color:#0b4f7c;display:inline-block;margin-left:6px;background:#eaf4fa;padding:4px 16px;border-radius:8px;}
+.multi-counter-bar{width:100%;margin-top:25px;border-top:2px dashed #c8d9e6;padding-top:15px;}
+.multi-counter-title{font-size:13px;letter-spacing:2px;color:#7a8d9e;font-weight:700;margin-bottom:10px;text-transform:uppercase;}
+.counter-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+.chip{background:#f0f6fa;border:1px solid #c9ddec;border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:8px;}
+.chip-name{font-size:13px;color:#556b7d;font-weight:600;}
+.chip-token{font-size:16px;color:#0b4f7c;font-weight:800;}
+.queue-section{background:#0b4f7c;color:white;border-radius:14px;padding:25px;display:flex;flex-direction:column;max-height:100%;overflow:hidden;}
+.queue-header{display:flex;justify-content:space-between;align-items:center;padding-bottom:15px;border-bottom:1px solid rgba(255,255,255,.2);flex-shrink:0;}
+.queue-title{font-size:18px;letter-spacing:2px;font-weight:700;}
+.queue-badge{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:6px;font-size:13px;font-weight:600;}
+.queue-list{margin-top:16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;scrollbar-width:thin;}
+.queue-token{background:rgba(255,255,255,.12);padding:14px 18px;border-radius:8px;font-size:28px;font-weight:700;letter-spacing:2px;display:flex;justify-content:space-between;align-items:center;}
+.queue-token span{font-size:13px;opacity:.7;font-weight:normal;}
+.queue-empty{text-align:center;padding:40px 10px;opacity:.7;font-size:16px;}
+.footer{height:42px;background:#073554;color:#a5c7de;display:flex;align-items:center;justify-content:space-between;padding:0 3vw;font-size:12px;flex-shrink:0;}
+.toast{display:none;position:fixed;top:95px;left:50%;transform:translateX(-50%);background:#0b4f7c;color:white;padding:12px 28px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:16px;font-weight:600;z-index:999;}
+.nav-links{display:flex;gap:10px;}
+.nav-links a{color:#d5e9f5;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;background:rgba(255,255,255,.1);}
+.nav-links a:hover{background:rgba(255,255,255,.25);color:white;}
+@media(max-width:850px){
+  .display-content{grid-template-columns:1fr;overflow-y:auto;}
+  .current-section{padding:20px;}
+  .display-token{font-size:100px;}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="header-left">
+      <div class="brand-title">GTM4Health TMS</div>
+      <div class="badge">STANDALONE SERVER</div>
+    </div>
+    <div class="clock-display" id="clock">--:--:--</div>
+    <div class="nav-links">
+      <a href="/operator">Doctor Unit</a>
+      <a href="/kiosk">Dispenser</a>
+      <a href="/admin">Admin</a>
+    </div>
+  </div>
+
+  <div class="display-content">
+    <div class="current-section">
+      <div class="display-label">NOW SERVING</div>
+      <div class="display-token" id="serving">---</div>
+      <div class="proceed" id="serving-counter">Please wait for the next call</div>
+      
+      <div class="multi-counter-bar">
+        <div class="multi-counter-title">All Active Counters</div>
+        <div class="counter-chips" id="counter-chips">
+          <span style="color:#8898a6;font-size:13px;">No active calls</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="queue-section">
+      <div class="queue-header">
+        <div class="queue-title">WAITING QUEUE</div>
+        <div class="queue-badge" id="queue-count">0 WAITING</div>
+      </div>
+      <div class="queue-list" id="queue-list">
+        <div class="queue-empty">Queue is empty</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Server: ESP32-S3 Standalone (192.168.4.1)</span>
+    <span>Offline Ecosystem &bull; Zero Cloud Dependency</span>
+  </div>
+</div>
+
+<div class="toast" id="toast">Queue Reset!</div>
+
+<script>
+function updateClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function playChime(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    const o1 = ctx.createOscillator(), g1 = ctx.createGain();
+    o1.frequency.setValueAtTime(659.25, now);
+    g1.gain.setValueAtTime(0.25, now);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    o1.connect(g1); g1.connect(ctx.destination);
+    o1.start(now); o1.stop(now + 0.35);
+
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.frequency.setValueAtTime(523.25, now + 0.18);
+    g2.gain.setValueAtTime(0.25, now + 0.18);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    o2.connect(g2); g2.connect(ctx.destination);
+    o2.start(now + 0.18); o2.stop(now + 0.55);
+  }catch(e){}
+}
+
+let speechQueue = [];
+let isSpeaking = false;
+function formatToken(t){
+  return (t || '').split('').join(' ');
+}
+function processSpeech(){
+  if(isSpeaking || speechQueue.length === 0) return;
+  if(!('speechSynthesis' in window)) return;
+  isSpeaking = true;
+  const item = speechQueue.shift();
+  playChime();
+  setTimeout(() => {
+    const text = 'Token ' + formatToken(item.token) + (item.counter ? ('. Please proceed to ' + item.counter) : '. Please proceed to the room.');
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.85; u.pitch = 1.0;
+    u.onend = () => { isSpeaking = false; setTimeout(processSpeech, 300); };
+    u.onerror = () => { isSpeaking = false; setTimeout(processSpeech, 300); };
+    window.speechSynthesis.speak(u);
+  }, 400);
+}
+function speakToken(token, counter){
+  speechQueue.push({token, counter});
+  processSpeech();
+}
+
+async function loadCurrent(){
+  try{
+    const res = await fetch('/current');
+    if(res.ok){
+      const data = await res.json();
+      if(data.token && data.token !== '---'){
+        document.getElementById('serving').textContent = data.token;
+        document.getElementById('serving-counter').innerHTML = 'Please proceed to <span class="proceed-target">' + (data.counter || 'Room') + '</span>';
+      }
+    }
+  }catch(e){}
+}
+
+async function loadWaiting(){
+  try{
+    const res = await fetch('/waiting');
+    if(res.ok){
+      const list = await res.json();
+      const el = document.getElementById('queue-list');
+      document.getElementById('queue-count').textContent = list.length + ' WAITING';
+      if(list.length === 0){
+        el.innerHTML = '<div class="queue-empty">Queue is empty</div>';
+      } else {
+        el.innerHTML = list.map((tok, i) => 
+          '<div class="queue-token">' + tok + '<span>#' + (i+1) + '</span></div>'
+        ).join('');
+      }
+    }
+  }catch(e){}
+}
+
+async function loadServingAll(){
+  try{
+    const res = await fetch('/serving_all');
+    if(res.ok){
+      const items = await res.json();
+      const el = document.getElementById('counter-chips');
+      if(items.length === 0){
+        el.innerHTML = '<span style="color:#8898a6;font-size:13px;">No active calls</span>';
+      } else {
+        el.innerHTML = items.map(c => 
+          '<div class="chip"><span class="chip-name">' + (c.counter || 'Counter') + '</span><span class="chip-token">' + c.token + '</span></div>'
+        ).join('');
+      }
+    }
+  }catch(e){}
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg || 'Queue Reset!';
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2500);
+}
+
+let ws;
+function initWS(){
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + window.location.host + '/ws');
+  ws.onmessage = function(ev){
+    try{
+      const d = JSON.parse(ev.data);
+      if(d.event === 'serving_changed'){
+        document.getElementById('serving').textContent = d.token;
+        document.getElementById('serving-counter').innerHTML = 'Please proceed to <span class="proceed-target">' + (d.counter || 'Room') + '</span>';
+        speakToken(d.token, d.counter);
+        loadWaiting();
+        loadServingAll();
+      } else if(d.event === 'new_token'){
+        loadWaiting();
+      } else if(d.event === 'queue_reset'){
+        document.getElementById('serving').textContent = '---';
+        document.getElementById('serving-counter').textContent = 'Queue has been reset';
+        showToast('Queue Reset Successfully');
+        loadWaiting();
+        loadServingAll();
+      }
+    }catch(e){}
+  };
+  ws.onclose = function(){ setTimeout(initWS, 2000); };
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadCurrent();
+  loadWaiting();
+  loadServingAll();
+  initWS();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Arduino & PlatformIO
+.pio/
+.vscode/
+build/
+*.bin
+*.elf
+*.hex
+*.map
+
+# OS files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

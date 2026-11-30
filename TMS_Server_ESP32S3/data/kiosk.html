@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTM4Health TMS - Token Dispenser</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;font-family:Arial,"Segoe UI",sans-serif;background:#eef6fb;color:#12314d;}
+.page{height:100vh;display:flex;flex-direction:column;justify-content:space-between;}
+.header{width:100%;height:80px;background:#0b4f7c;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 4vw;box-shadow:0 3px 12px rgba(0,0,0,.15);}
+.header h1{font-size:22px;letter-spacing:1px;}
+.nav-links{display:flex;gap:10px;}
+.nav-links a{color:#d5e9f5;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;background:rgba(255,255,255,.1);}
+.main-content{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;}
+.card{background:white;border-radius:18px;border:5px solid #0b4f7c;padding:50px 40px;text-align:center;max-width:550px;width:90%;box-shadow:0 8px 30px rgba(11,79,124,.12);}
+.label{color:#607080;font-size:18px;letter-spacing:3px;font-weight:700;}
+.token-num{font-size:clamp(90px, 15vw, 160px);font-weight:800;color:#0b4f7c;line-height:1;margin:20px 0;}
+.msg{color:#607080;font-size:18px;margin-bottom:25px;}
+.btn-gen{background:#0b4f7c;color:white;border:none;padding:18px 36px;border-radius:12px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 4px 15px rgba(11,79,124,.3);transition:transform .1s;}
+.btn-gen:active{transform:scale(0.96);}
+.footer{height:45px;background:#073554;color:#a5c7de;display:flex;align-items:center;justify-content:center;font-size:13px;}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <h1>TOKEN DISPENSER</h1>
+    <div class="nav-links">
+      <a href="/display">Main Display</a>
+      <a href="/operator">Doctor Unit</a>
+      <a href="/admin">Admin</a>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="card">
+      <div class="label">YOUR TOKEN NUMBER</div>
+      <div class="token-num" id="token">000</div>
+      <div class="msg">Press the button below or on the physical unit to get a token.</div>
+      <button class="btn-gen" onclick="generateToken()">GENERATE TOKEN</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>GTM4Health Standalone Token Dispenser</span>
+  </div>
+</div>
+
+<script>
+async function generateToken(){
+  try{
+    const res = await fetch('/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({device_id: 'WEB-DISPENSER'})
+    });
+    if(res.ok){
+      const data = await res.json();
+      if(data.token){
+        document.getElementById('token').textContent = data.token;
+        if(localStorage.getItem('printPopup') !== '0'){
+          window.open('/print/' + encodeURIComponent(data.token), '_blank', 'width=380,height=600');
+        }
+      }
+    }
+  }catch(e){}
+}
+
+async function loadLatestToken(){
+  try{
+    const res = await fetch('/latest');
+    if(res.ok){
+      const data = await res.json();
+      if(data.token) document.getElementById('token').textContent = data.token;
+    }
+  }catch(e){}
+}
+
+let ws;
+function initWS(){
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + window.location.host + '/ws');
+  ws.onmessage = function(ev){
+    try{
+      const d = JSON.parse(ev.data);
+      if(d.event === 'new_token'){
+        document.getElementById('token').textContent = d.token;
+      } else if(d.event === 'queue_reset'){
+        document.getElementById('token').textContent = '000';
+      }
+    }catch(e){}
+  };
+  ws.onclose = () => setTimeout(initWS, 2000);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadLatestToken();
+  initWS();
+});
+</script>
+</body>
+</html>

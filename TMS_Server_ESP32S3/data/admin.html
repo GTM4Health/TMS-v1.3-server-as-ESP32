@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTM4Health TMS - Device & Queue Admin</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:Arial,"Segoe UI",sans-serif;background:#eef6fb;color:#12314d;padding-bottom:40px;}
+.header{width:100%;height:75px;background:#0b4f7c;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 4vw;box-shadow:0 3px 12px rgba(0,0,0,.15);}
+.header h1{font-size:20px;letter-spacing:1px;}
+.nav-links{display:flex;gap:10px;}
+.nav-links a{color:#d5e9f5;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;background:rgba(255,255,255,.1);}
+.nav-links a:hover{background:rgba(255,255,255,.25);color:white;}
+.container{max-width:1100px;margin:25px auto;padding:0 20px;}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;}
+.card{background:white;border-radius:12px;padding:24px;box-shadow:0 4px 16px rgba(0,0,0,.06);border-top:4px solid #0b4f7c;margin-bottom:20px;}
+.card h2{font-size:17px;color:#0b4f7c;margin-bottom:15px;display:flex;justify-content:space-between;align-items:center;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid #e1ecf3;font-size:14px;}
+th{background:#f4f9fd;color:#536d82;font-size:12px;letter-spacing:1px;text-transform:uppercase;}
+.badge-unit{background:#e1f0fa;color:#0b4f7c;padding:3px 8px;border-radius:4px;font-weight:700;font-size:12px;}
+.badge-disp{background:#fdf3e7;color:#b26300;padding:3px 8px;border-radius:4px;font-weight:700;font-size:12px;}
+.btn{background:#0b4f7c;color:white;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px;}
+.btn:hover{background:#11679f;}
+.btn-danger{background:#c0392b;}
+.btn-danger:hover{background:#a93226;}
+.btn-sm{padding:6px 10px;font-size:12px;}
+input[type=text],input[type=number]{width:100%;padding:10px 12px;border:1px solid #c9ddec;border-radius:6px;font-size:14px;margin-top:4px;box-sizing:border-box;}
+label{font-size:12px;color:#556b7d;font-weight:700;text-transform:uppercase;margin-top:10px;display:block;}
+.status-pill{display:inline-block;width:9px;height:9px;border-radius:50%;background:#27ae60;margin-right:6px;}
+.status-offline{background:#bdc3c7;}
+.actions{display:flex;gap:6px;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>GTM4Health TMS - System Admin</h1>
+  <div class="nav-links">
+    <a href="/display">Main Display</a>
+    <a href="/operator">Doctor Unit</a>
+    <a href="/kiosk">Dispenser</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Registered Devices (Calling Units & Dispensers)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>MAC ID</th>
+              <th>Unit Name</th>
+              <th>Room / Target</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="devices-body">
+            <tr><td colspan="6" style="text-align:center;color:#8898a6;">Loading devices...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Queue Operations</h2>
+        <div style="margin-bottom:18px;">
+          <label>Manual Call Specific Token</label>
+          <div style="display:flex;gap:8px;margin-top:5px;">
+            <input type="text" id="call-token" placeholder="e.g. 025" style="margin-top:0;">
+            <button class="btn btn-sm" onclick="callSpecificToken()">Call</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <label>Emergency Queue Reset</label>
+          <p style="font-size:12px;color:#7a8d9e;margin:6px 0 10px 0;">Clears all waiting and completed tokens back to 000.</p>
+          <button class="btn btn-danger" style="width:100%;" onclick="confirmResetQueue()">Reset Entire Queue</button>
+        </div>
+
+        <div>
+          <label>Server Info</label>
+          <div style="font-size:13px;line-height:1.6;color:#495f72;background:#f4f9fd;padding:12px;border-radius:6px;margin-top:6px;">
+            <div><strong>Host:</strong> ESP32-S3 Standalone</div>
+            <div><strong>Wi-Fi AP:</strong> GTM-TMS-SERVER</div>
+            <div><strong>Server IP:</strong> 192.168.4.1</div>
+            <div><strong>Protocol:</strong> Local WebSocket + REST</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadDevices(){
+  try{
+    const res = await fetch('/api/devices');
+    if(!res.ok) return;
+    const devices = await res.json();
+    const tbody = document.getElementById('devices-body');
+    if(devices.length === 0){
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#8898a6;padding:25px;">No devices registered yet.<br>Turn on Calling Units or Token Dispensers to auto-register.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = devices.map(d => {
+      const isCall = d.device_type === 'calling_unit';
+      const badge = isCall ? '<span class="badge-unit">Calling Unit</span>' : '<span class="badge-disp">Dispenser</span>';
+      return `<tr>
+        <td>${badge}</td>
+        <td style="font-family:monospace;font-size:12px;">${d.device_id || ''}</td>
+        <td><strong>${d.unit_name || ''}</strong></td>
+        <td>${d.proceed_text || ''}</td>
+        <td><span class="status-pill"></span>Online</td>
+        <td class="actions">
+          <button class="btn btn-sm" onclick="editDevice('${d.device_id}','${d.unit_name}','${d.proceed_text}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDevice('${d.device_id}')">Del</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }catch(e){}
+}
+
+async function editDevice(id, name, text){
+  const newName = prompt('Enter Unit Name:', name);
+  if(newName === null) return;
+  const newText = prompt('Enter Room / Target (e.g. Room 102):', text);
+  if(newText === null) return;
+  await fetch('/api/device/update', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({device_id: id, unit_name: newName, proceed_text: newText})
+  });
+  loadDevices();
+}
+
+async function deleteDevice(id){
+  if(!confirm('Remove this device from the server registry?')) return;
+  await fetch('/api/device/delete', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({device_id: id})
+  });
+  loadDevices();
+}
+
+async function callSpecificToken(){
+  const tok = document.getElementById('call-token').value.trim();
+  if(!tok) return;
+  await fetch('/call_specific', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token: tok, counter: 'Counter 1'})
+  });
+  alert('Token ' + tok + ' called!');
+  document.getElementById('call-token').value = '';
+}
+
+async function confirmResetQueue(){
+  if(!confirm('Are you sure you want to RESET the queue? All tokens will restart from 001!')) return;
+  await fetch('/reset', {method: 'POST'});
+  alert('Queue reset successfully!');
+}
+
+let ws;
+function initWS(){
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + window.location.host + '/ws');
+  ws.onmessage = function(ev){
+    try{
+      const d = JSON.parse(ev.data);
+      if(d.event === 'devices_updated'){
+        loadDevices();
+      }
+    }catch(e){}
+  };
+  ws.onclose = () => setTimeout(initWS, 2000);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadDevices();
+  initWS();
+});
+</script>
+</body>
+</html>
